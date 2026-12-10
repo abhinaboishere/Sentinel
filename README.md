@@ -1,95 +1,99 @@
-# Aerolink: two separate LoRa devices
+# 🛡️ SENTINEL
+### Wireless LoRa Communication System Using ESP32 & RYLR998
 
-The firmware is intended for **two separate ESP32 devices**. Each ESP32 is
-connected to its own RYLR998 module. The two RYLR998 modules communicate
-wirelessly; they must not be connected to each other by UART wires.
+**Sentinel** is a wireless communication system built using two independent ESP32 microcontrollers and RYLR998 LoRa transceiver modules. It enables reliable, bidirectional communication between two devices over a LoRa wireless connection.
 
-## Device roles
+Each ESP32 operates as an independent node, transmitting and receiving messages through its connected LoRa module. The system also supports local button controls, LED indicators, serial communication, and message acknowledgements.
 
-| Device | PlatformIO environment | RYLR998 address | Destination |
-| --- | --- | ---: | ---: |
-| A | `esp32_node_a` | 1 | 2 |
-| B | `esp32_node_b` | 2 | 1 |
+---
 
-The addresses are selected by `build_flags` in `platformio.ini`. Flash
-`esp32_node_a` to the ESP32 connected to module A and `esp32_node_b` to the
-other ESP32.
+## 📡 System Architecture
 
-## Wiring for each ESP32
-
-Use the same wiring on both devices:
-
-| ESP32 | RYLR998 |
-| --- | --- |
-| GPIO17 (UART TX) | RXD |
-| GPIO16 (UART RX) | TXD |
-| GND | GND |
-| Compatible module power | VDD |
-
-The firmware uses UART2 at 115200 baud. Connect TX to RX and RX to TX; do not
-connect TX to TX. Power the module from a supply appropriate for the specific
-RYLR998 breakout/module, and ensure the ESP32 and module share ground. Do not
-apply 5 V to an ESP32 GPIO or to a bare 3.3 V-only module.
-
-The optional local controls are connected to each ESP32:
-
-| ESP32 pin | Function |
-| --- | --- |
-| GPIO32 | Red LED |
-| GPIO33 | Green LED |
-| GPIO25 | Yellow LED |
-| GPIO18 | Button 1 to GND |
-| GPIO19 | Button 2 to GND |
-| GPIO21 | Button 3 to GND |
-| GPIO22 | Button 4 to GND |
-
-Buttons use `INPUT_PULLUP`, so each button is wired between its GPIO and GND.
-Use suitable current-limiting resistors for LEDs.
-
-## Configure the RYLR998 modules
-
-Configure both modules with the same LoRa radio settings and network ID, but
-different addresses:
+Sentinel consists of two physically separate ESP32 devices. Each device communicates with its own RYLR998 module through UART, while the two LoRa modules exchange data wirelessly.
 
 ```text
-Module A: AT+ADDRESS=1
-Module B: AT+ADDRESS=2
-Both:     same AT+NETWORKID value
-Both:     UART baud rate 115200
+       SENTINEL NODE A                         SENTINEL NODE B
+
+    ┌──────────────────┐                   ┌──────────────────┐
+    │      ESP32       │                   │      ESP32       │
+    │                  │                   │                  │
+    │   UART2 (TX/RX)  │                   │   UART2 (TX/RX)  │
+    └────────┬─────────┘                   └────────┬─────────┘
+             │                                      │
+    ┌────────▼─────────┐       LoRa        ┌────────▼─────────┐
+    │     RYLR998      │  ◄────────────►   │     RYLR998      │
+    │   Address: 1     │    Wireless      │   Address: 2     │
+    └──────────────────┘                  └──────────────────┘
+
+             ◄──── Bidirectional Communication ────►
 ```
 
-Terminate each command as required by the module. Verify the exact supported
-command syntax and power requirements in the RYLR998 datasheet for the
-breakout being used. The firmware also sends `AT+ADDRESS` and
-`AT+NETWORKID=10` to the attached module at startup, using the address and
-network ID defined by the selected PlatformIO environment.
+**Important:** The two RYLR998 modules communicate wirelessly. They must NOT be connected to each other using UART wires.
 
-## Build and upload
+## 1. ⚙️ Device Configuration
 
-```text
-pio run -e esp32_node_a -t upload --upload-port COMx
-pio run -e esp32_node_b -t upload --upload-port COMx
-```
+The firmware supports two PlatformIO environments, each configured for a different device role.
 
-Run only the command for the node assigned to that computer. Replace `COMx`
-with the port shown by that computer (for example, `COM3`). The serial port is
-intentionally not stored in `platformio.ini`, because Windows can assign a
-different port on each machine.
+| Configuration | Node A | Node B |
+|---|---|---|
+| Device | ESP32 A | ESP32 B |
+| PlatformIO Environment | `esp32_node_a` | `esp32_node_b` |
+| RYLR998 Address | `1` | `2` |
+| Destination Address | `2` | `1` |
+| Network ID | `10` | `10` |
+| UART Interface | UART2 | UART2 |
+| Baud Rate | 115200 | 115200 |
 
-Open the monitor for the same node and port:
+The device addresses are configured through `build_flags` in `platformio.ini`.
 
-```text
-pio device monitor -p COMx -b 115200
-```
+- Flash `esp32_node_a` onto the ESP32 connected to LoRa Module A.
+- Flash `esp32_node_b` onto the ESP32 connected to LoRa Module B.
 
-For example, on the computer connected to node B:
+Both devices use the same firmware codebase, with different configurations for their respective roles.
 
-```text
-pio run -e esp32_node_b -t upload --upload-port COM3
-pio device monitor -p COM3 -b 115200
-```
+## 2. 🔌 Hardware Connections
 
-A button press or a line entered in the serial monitor on either device is
-sent wirelessly to the other device and acknowledged. The two computers do
-not need to be connected to each other; only the RYLR998 modules communicate
-with each other over LoRa.
+Each ESP32 must be connected to its own RYLR998 module.
+
+### LoRa Module Wiring
+
+Use the following wiring configuration on both devices:
+
+| ESP32 Pin | RYLR998 Pin | Function |
+|---|---|---|
+| GPIO 17 | RXD | UART Transmission |
+| GPIO 16 | TXD | UART Reception |
+| GND | GND | Common Ground |
+| Compatible Power Supply | VDD | Module Power |
+
+**UART Connection:**
+- ESP32 TX (GPIO 17) → RYLR998 RXD
+- ESP32 RX (GPIO 16) → RYLR998 TXD
+
+The firmware communicates with the LoRa module using UART2 at **115200 baud**.
+
+### Optional Local Controls
+
+The following components can be connected to each ESP32 to provide local interaction and status indication.
+
+| ESP32 GPIO | Component | Function |
+|---|---|---|
+| GPIO 32 | Red LED | Status Indicator |
+| GPIO 33 | Green LED | Status Indicator |
+| GPIO 25 | Yellow LED | Status Indicator |
+| GPIO 18 | Button 1 | User Input |
+| GPIO 19 | Button 2 | User Input |
+| GPIO 21 | Button 3 | User Input |
+| GPIO 22 | Button 4 | User Input |
+
+**Button Configuration:**
+
+All four buttons use the `INPUT_PULLUP` configuration.
+
+Connect each button between its assigned GPIO pin and GND.
+
+Use suitable current-limiting resistors with the LEDs.
+
+### ⚠️ Hardware Safety Guidelines
+
+- Ensure that the ESP32 and RY
